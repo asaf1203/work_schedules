@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ניהול שמות וקבוצות</title>
+  <style>
+    :root {
+      --bg: #f8f9fc;
+      --surface: #ffffff;
+      --border: #e2e6ee;
+      --text: #1a1d26;
+      --text-muted: #5c6370;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --group-bg: #f1f5f9;
+      --shadow: 0 2px 12px rgba(0,0,0,0.06);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'Heebo', 'Assistant', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1.5rem;
+      direction: rtl;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+    }
+
+    .btn {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      font-family: inherit;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--group-bg);
+    }
+
+    /* Names pool */
+    .section {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: var(--text);
+    }
+
+    .names-pool {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      min-height: 52px;
+      border-radius: var(--radius-sm);
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .names-pool.drag-over {
+      background: #e0e7ff;
+      outline: 2px dashed var(--accent);
+      outline-offset: 4px;
+    }
+
+    .name-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.45rem 0.85rem;
+      background: var(--group-bg);
+      border-radius: 999px;
+      font-size: 0.9rem;
+      cursor: grab;
+      user-select: none;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      border: 2px solid transparent;
+    }
+
+    .name-chip:hover {
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .name-chip.dragging {
+      opacity: 0.6;
+      cursor: grabbing;
+      transform: scale(1.05);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+    }
+
+    .name-chip.in-pool {
+      background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+      color: #3730a3;
+    }
+
+    .name-chip.role-y {
+      background: #3b82f6;
+      color: #fff;
+    }
+    .name-chip.role-y.in-pool {
+      background: #3b82f6;
+      color: #fff;
+    }
+    .name-chip.role-ya {
+      background: #f97316;
+      color: #fff;
+    }
+    .name-chip.role-ya.in-pool {
+      background: #f97316;
+      color: #fff;
+    }
+    .name-chip.role-yb {
+      background: #9333ea;
+      color: #fff;
+    }
+    .name-chip.role-yb.in-pool {
+      background: #9333ea;
+      color: #fff;
+    }
+    .name-chip.role-guide {
+      background: #fff;
+      color: var(--text);
+      font-weight: bold;
+      border: 1px solid var(--border);
+    }
+    .name-chip.role-guide.in-pool {
+      background: #fff;
+      color: var(--text);
+      font-weight: bold;
+      border: 1px solid var(--border);
+    }
+
+    .name-chip .chip-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Groups */
+    .groups-section .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .groups-title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .groups-static-header {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .groups-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+
+    .group-card {
+      background: var(--group-bg);
+      border-radius: var(--radius);
+      padding: 1rem;
+      min-height: 140px;
+      border: 2px dashed var(--border);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .group-card.drag-over {
+      border-color: var(--accent);
+      background: #e0e7ff;
+    }
+
+    .group-card .group-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .group-card .btn-remove-group {
+      flex-shrink: 0;
+      width: 1.75rem;
+      height: 1.75rem;
+      padding: 0;
+      border: none;
+      background: rgba(0,0,0,0.08);
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 1.1rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .group-card .btn-remove-group:hover {
+      background: #fecaca;
+      color: #b91c1c;
+    }
+
+    .group-card .btn-remove-group:focus {
+      outline: none;
+    }
+
+    .group-card .group-title {
+      font-weight: 600;
+      font-size: 1rem;
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      padding: 0.25rem 0;
+      border-radius: 4px;
+      direction: rtl;
+    }
+
+    .group-card .group-title:focus {
+      outline: none;
+      background: rgba(255,255,255,0.6);
+      padding: 0.25rem 0.5rem;
+    }
+
+    .group-subtitles {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .group-card .group-subtitle {
+      width: 100%;
+      padding: 0.35rem 0.5rem;
+      border: none;
+      background: rgba(255,255,255,0.5);
+      border-radius: 4px;
+      font-size: 0.85rem;
+      color: var(--text);
+      font-family: inherit;
+      direction: rtl;
+    }
+
+    .group-card .group-subtitle::placeholder {
+      color: var(--text-muted);
+    }
+
+    .group-card .group-subtitle:focus {
+      outline: none;
+      background: rgba(255,255,255,0.8);
+    }
+
+    .group-names {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      min-height: 36px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .group-names[class*="group-names-cols-"] {
+      flex-direction: row;
+      gap: 1rem;
+      align-items: flex-start;
+    }
+
+    .group-names .group-names-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .group-name-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      direction: rtl;
+    }
+
+    .group-name-row .row-index {
+      flex-shrink: 0;
+      width: 1.5rem;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    .group-names .name-chip {
+      cursor: grab;
+      font-size: 0.85rem;
+      padding: 0.35rem 0.7rem;
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Context menu */
+    .context-menu {
+      position: fixed;
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+      padding: 0.35rem 0;
+      min-width: 180px;
+      z-index: 1000;
+      display: none;
+      border: 1px solid var(--border);
+    }
+
+    .context-menu.visible {
+      display: block;
+    }
+
+    .context-menu .menu-title {
+      padding: 0.5rem 1rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .context-menu button {
+      width: 100%;
+      padding: 0.5rem 1rem;
+      border: none;
+      background: none;
+      text-align: right;
+      font-size: 0.95rem;
+      cursor: pointer;
+      font-family: inherit;
+      color: var(--text);
+      transition: background 0.1s ease;
+    }
+
+    .context-menu button:hover {
+      background: var(--group-bg);
+    }
+
+    .context-menu button:disabled {
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    /* Export area (hidden from view but used for capture) */
+    .export-clip {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+      pointer-events: none;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .export-wrapper {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: #ffffff;
+      padding: 2.5rem 3rem;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      min-width: 520px;
+      font-family: inherit;
+      font-size: 1.15rem;
+    }
+
+    .export-wrapper .export-static-header {
+      font-size: 1.5rem;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .export-wrapper .export-title {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 1.5rem;
+      text-align: center;
+    }
+
+    .export-wrapper .export-groups {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      justify-content: center;
+    }
+
+    .export-wrapper .export-group {
+      background: var(--group-bg);
+      padding: 1.25rem 1.25rem;
+      border-radius: var(--radius-sm);
+      min-width: 240px;
+    }
+
+    .export-wrapper .export-group-name {
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+      font-size: 1.2rem;
+    }
+
+    .export-wrapper .export-group-subtitle {
+      font-size: 1.05rem;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .export-wrapper .export-group-names {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .export-wrapper .export-group-names[class*="export-group-names-cols-"] {
+      flex-direction: row;
+      gap: 1.25rem;
+      align-items: flex-start;
+    }
+
+    .export-wrapper .export-group-names .export-group-names-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .export-wrapper .export-name-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      direction: rtl;
+    }
+
+    .export-wrapper .export-name-index {
+      flex-shrink: 0;
+      width: 1.5rem;
+      color: var(--text-muted);
+      font-size: 1rem;
+    }
+
+    .export-wrapper .export-name {
+      background: #e0e7ff;
+      color: #3730a3;
+      padding: 0.4rem 0.75rem;
+      border-radius: 6px;
+      font-size: 1.05rem;
+    }
+    .export-wrapper .export-name.role-y {
+      background: #3b82f6;
+      color: #fff;
+    }
+    .export-wrapper .export-name.role-ya {
+      background: #f97316;
+      color: #fff;
+    }
+    .export-wrapper .export-name.role-yb {
+      background: #9333ea;
+      color: #fff;
+    }
+    .export-wrapper .export-name.role-guide {
+      background: #fff;
+      color: #1a1d26;
+      font-weight: bold;
+      border: 1px solid #e2e6ee;
+    }
+
+    .export-wrapper .export-footer {
+      margin-top: 2rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .export-wrapper .export-quote {
+      flex: 1;
+      text-align: center;
+      font-style: italic;
+      color: var(--text-muted);
+      font-size: 1.45rem;
+      line-height: 1.5;
+      min-width: 0;
+    }
+
+    .export-wrapper .export-logo {
+      flex-shrink: 0;
+      max-height: 96px;
+      max-width: 240px;
+      object-fit: contain;
+    }
+
+    .quote-section {
+      margin-top: 1.5rem;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .quote-section .quote-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+
+    .quote-section .quote-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .quote-section .quote-input {
+      flex: 1;
+      min-width: 200px;
+      min-height: 60px;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font: inherit;
+      font-style: italic;
+      resize: vertical;
+      direction: rtl;
+    }
+
+    .quote-section .quote-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 1rem; }
+      .groups-container { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>ניהול שמות וקבוצות</h1>
+    </header>
+
+    <div class="toolbar">
+      <button type="button" class="btn btn-secondary" id="btnReset">איפוס הקצאות</button>
+      <button type="button" class="btn btn-secondary" id="btnAssignRemaining">הקצה נשארים ל״לא עובדים״</button>
+      <button type="button" class="btn btn-primary" id="btnExport">ייצוא תמונה</button>
+    </div>
+
+    <section class="section">
+      <h2 class="section-title">בריכת שמות</h2>
+      <div class="names-pool" id="namesPool" data-drop-zone="pool"></div>
+    </section>
+
+    <section class="section groups-section">
+      <div class="section-header">
+        <div class="groups-title-block">
+          <div class="groups-static-header">סידור עבודה אדם ואדמה אשכול</div>
+          <h2 class="section-title" id="groupsSectionTitle">קבוצות</h2>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnAddGroup">הוסף קבוצה</button>
+      </div>
+      <div class="groups-container" id="groupsContainer"></div>
+    </section>
+
+    <section class="section quote-section">
+      <label class="quote-label" for="quoteInput">ציטוט ליום</label>
+      <div class="quote-row">
+        <textarea id="quoteInput" class="quote-input" placeholder="הוסף או ערוך ציטוט השראה..."></textarea>
+        <button type="button" class="btn btn-secondary" id="btnRandomQuote">ציטוט אקראי</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="context-menu" id="contextMenu">
+    <div class="menu-title">הקצה לקבוצה</div>
+    <div id="contextMenuGroups"></div>
+  </div>
+
+  <!-- Invisible export structure for high-quality image -->
+  <div class="export-clip" aria-hidden="true">
+    <div class="export-wrapper" id="exportWrapper">
+      <div class="export-static-header">סידור עבודה אדם ואדמה אשכול</div>
+      <div class="export-title" id="exportTitleText">קבוצות</div>
+      <div class="export-groups" id="exportGroups"></div>
+      <div class="export-footer">
+        <img class="export-logo export-logo-right" src="adam-adama-logo.png" alt="">
+        <div class="export-quote" id="exportQuoteText"></div>
+        <img class="export-logo export-logo-left" src="HaShomer-logo.png" alt="">
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'namesGroupsApp';
+
+      const DEFAULT_GROUP_ID = 'default-no-work';
+
+      const state = {
+        names: [],
+        nameToGroupId: {},
+        groupNameOrder: {},
+        groups: [{ id: DEFAULT_GROUP_ID, title: 'לא עובדים', subtitles: ['', '', '', ''] }],
+        nextGroupNum: 2,
+        nextId: 1,
+        contextNameId: null,
+        quote: ''
+      };
+
+      function ensureDefaultGroup() {
+        const defaultGroup = state.groups.find(g => g.id === DEFAULT_GROUP_ID);
+        if (!defaultGroup) {
+          state.groups.unshift({
+            id: DEFAULT_GROUP_ID,
+            title: 'לא עובדים',
+            subtitles: ['', '', '', '']
+          });
+          ensureGroupSubtitles(state.groups[0]);
+          if (!state.groupNameOrder[DEFAULT_GROUP_ID]) state.groupNameOrder[DEFAULT_GROUP_ID] = [];
+        } else {
+          state.groups = [defaultGroup, ...state.groups.filter(g => g.id !== DEFAULT_GROUP_ID)];
+          defaultGroup.title = 'לא עובדים';
+          ensureGroupSubtitles(defaultGroup);
+        }
+      }
+
+      const HEBREW_QUOTES = [
+        'אין דבר העומד בפני הרצון.',
+        'במקום שאין אנשים השתדל להיות איש.',
+        'נאה דורש ונאה מקיים.',
+        'אם אין אני לי מי לי, וכשאני לעצמי מה אני.',
+        'לא עליך המלאכה לגמור ולא אתה בן חורין להבטל ממנה.',
+        'היה טוב – ותהיה טוב.',
+        'איזהו חכם – הלומד מכל אדם.',
+        'סוף מעשה במחשבה תחילה.',
+        'יפה שעה אחת של קורת רוח בעולם הבא מכל חיי העולם הזה.',
+        'כל ישראל ערבים זה לזה.',
+        'המעשה הוא העיקר.',
+        'אל תדון את חברך עד שתגיע למקומו.',
+        'דרך ארץ קדמה לתורה.',
+        'עשה לך רב והסתלק מן הספק.',
+        'מעט בטחון עדיף מהרבה בלבול.',
+        'תעשה ולא תעשה – עשה.',
+        'אין הברכה שורה אלא בדבר הסמוי מן העין.',
+        'הוי גומר לאנשים.',
+        'היזהרו בבני עניים שמהם תצא תורה.',
+        'כל המזכה את הרבים אין חטא בא על ידו.',
+        'איזהו עשיר – השמח בחלקו.',
+        'אם תרצה אין זו אגדה.',
+        'האדם הוא תבנית נוף מולדתו.',
+        'מעט אור דוחה הרבה חושך.'
+      ];
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            names: state.names,
+            nameToGroupId: state.nameToGroupId,
+            groupNameOrder: state.groupNameOrder,
+            groups: state.groups,
+            nextGroupNum: state.nextGroupNum,
+            nextId: state.nextId,
+            quote: state.quote
+          }));
+        } catch (e) {
+          console.warn('Could not save state', e);
+        }
+      }
+
+      function getOrderedNamesForGroup(groupId) {
+        let order = state.groupNameOrder[groupId];
+        if (!order) order = [];
+        order = order.filter(id => state.nameToGroupId[id] === groupId);
+        const inGroup = state.names.filter(n => state.nameToGroupId[n.id] === groupId).map(n => n.id);
+        inGroup.forEach(id => { if (!order.includes(id)) order.push(id); });
+        state.groupNameOrder[groupId] = order;
+        return order.map(id => state.names.find(n => n.id === id)).filter(Boolean);
+      }
+
+      function splitIntoColumns(arr, maxPerColumn) {
+        maxPerColumn = maxPerColumn || 10;
+        if (arr.length <= maxPerColumn) return [arr];
+        const numCols = Math.ceil(arr.length / maxPerColumn);
+        const baseSize = Math.floor(arr.length / numCols);
+        const remainder = arr.length % numCols;
+        const chunks = [];
+        let i = 0;
+        for (let c = 0; c < numCols; c++) {
+          const size = baseSize + (c < remainder ? 1 : 0);
+          chunks.push(arr.slice(i, i + size));
+          i += size;
+        }
+        return chunks;
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function loadNamesFromFile() {
+        try {
+          const res = await fetch('names.json');
+          if (!res.ok) return [];
+          const data = await res.json();
+          if (!Array.isArray(data)) return [];
+          return data.filter(entry => entry && (entry.name != null || entry.text != null));
+        } catch (e) {
+          console.warn('Could not load names.json', e);
+          return [];
+        }
+      }
+
+      const namesPool = document.getElementById('namesPool');
+      const btnAddGroup = document.getElementById('btnAddGroup');
+      const groupsContainer = document.getElementById('groupsContainer');
+      const btnReset = document.getElementById('btnReset');
+      const btnExport = document.getElementById('btnExport');
+      const contextMenu = document.getElementById('contextMenu');
+      const contextMenuGroups = document.getElementById('contextMenuGroups');
+      const exportWrapper = document.getElementById('exportWrapper');
+      const exportGroups = document.getElementById('exportGroups');
+      const exportQuoteText = document.getElementById('exportQuoteText');
+      const groupsSectionTitle = document.getElementById('groupsSectionTitle');
+      const exportTitleText = document.getElementById('exportTitleText');
+      const quoteInput = document.getElementById('quoteInput');
+      const btnRandomQuote = document.getElementById('btnRandomQuote');
+
+      function hebrewNumeralWithGeresh(n) {
+        const u = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+        if (n <= 0 || n > 30) return String(n);
+        if (n <= 9) return u[n] + '׳';
+        if (n === 10) return 'י׳';
+        if (n === 15) return 'ט״ו';
+        if (n === 16) return 'ט״ז';
+        if (n >= 11 && n <= 19) return 'י״' + u[n - 10];
+        if (n === 20) return 'כ׳';
+        if (n >= 21 && n <= 29) return 'כ״' + u[n - 20];
+        if (n === 30) return 'ל׳';
+        return String(n);
+      }
+      function getTomorrowTitle() {
+        const d = new Date();
+        d.setDate(d.getDate() + 1);
+        const weekday = new Intl.DateTimeFormat('he', { weekday: 'long' }).format(d);
+        const parts = new Intl.DateTimeFormat('he-IL-u-ca-hebrew', { day: 'numeric', month: 'long' }).formatToParts(d);
+        let dayNum = 1, monthName = '';
+        parts.forEach(p => {
+          if (p.type === 'day') dayNum = parseInt(p.value, 10) || 1;
+          if (p.type === 'month') monthName = p.value;
+        });
+        const hebrewDay = hebrewNumeralWithGeresh(dayNum);
+        const gregorian = d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear();
+        return weekday + ' ' + hebrewDay + ' ב' + monthName + ' ' + gregorian;
+      }
+      function setGroupsDateTitle() {
+        try {
+          const title = getTomorrowTitle();
+          if (groupsSectionTitle) groupsSectionTitle.textContent = title;
+          if (exportTitleText) exportTitleText.textContent = title;
+        } catch (e) {
+          console.warn('Could not set date title', e);
+        }
+      }
+
+      function idForName(name) {
+        const existing = state.names.find(n => n.text === name);
+        return existing ? existing.id : 'n' + state.nextId++;
+      }
+
+      function addName(text) {
+        const t = (text || '').trim();
+        if (!t) return;
+        const id = idForName(t);
+        if (!state.names.find(n => n.id === id)) {
+          state.names.push({
+            id,
+            text: t,
+            gender: 'לא צוין',
+            role: 'לא צוין'
+          });
+          saveState();
+        }
+        renderNamesPool();
+        renderGroups();
+        nameInput.value = '';
+        nameInput.focus();
+      }
+
+      function removeName(id) {
+        state.names = state.names.filter(n => n.id !== id);
+        delete state.nameToGroupId[id];
+        saveState();
+        renderNamesPool();
+        renderGroups();
+        updateExportStructure();
+      }
+
+      function ensureGroupSubtitles(g) {
+        if (!g.subtitles || !Array.isArray(g.subtitles)) g.subtitles = ['', '', '', ''];
+        while (g.subtitles.length < 4) g.subtitles.push('');
+        g.subtitles = g.subtitles.slice(0, 4);
+      }
+
+      function addGroup() {
+        const newId = 'g' + Date.now();
+        state.groups.push({
+          id: newId,
+          title: 'קבוצה ' + state.nextGroupNum++,
+          subtitles: ['', '', '', '']
+        });
+        state.groupNameOrder[newId] = [];
+        saveState();
+        renderGroups();
+        updateContextMenu();
+      }
+
+      function removeGroup(groupId) {
+        if (groupId === DEFAULT_GROUP_ID) return;
+        state.groups = state.groups.filter(g => g.id !== groupId);
+        delete state.groupNameOrder[groupId];
+        Object.keys(state.nameToGroupId).forEach(nid => {
+          if (state.nameToGroupId[nid] === groupId) delete state.nameToGroupId[nid];
+        });
+        saveState();
+        renderNamesPool();
+        renderGroups();
+        updateContextMenu();
+        updateExportStructure();
+      }
+
+      function assignAllRemainingToDefault() {
+        const poolNames = state.names.filter(n => !state.nameToGroupId[n.id] && n.role !== 'מדריך');
+        poolNames.forEach(n => assignNameToGroup(n.id, DEFAULT_GROUP_ID));
+        saveState();
+        renderNamesPool();
+        renderGroups();
+        updateContextMenu();
+        updateExportStructure();
+      }
+
+      function assignNameToGroup(nameId, groupId) {
+        state.nameToGroupId[nameId] = groupId;
+        if (!state.groupNameOrder[groupId]) state.groupNameOrder[groupId] = [];
+        state.groupNameOrder[groupId].push(nameId);
+        saveState();
+        renderNamesPool();
+        renderGroups();
+        updateExportStructure();
+      }
+
+      function assignNameToGroupAt(nameId, groupId, index) {
+        state.nameToGroupId[nameId] = groupId;
+        if (!state.groupNameOrder[groupId]) state.groupNameOrder[groupId] = [];
+        const order = state.groupNameOrder[groupId];
+        if (!order.includes(nameId)) order.splice(Math.min(index, order.length), 0, nameId);
+        saveState();
+        renderNamesPool();
+        renderGroups();
+        updateExportStructure();
+      }
+
+      function reorderNamesInGroup(groupId, nameId, dropIndex) {
+        const order = state.groupNameOrder[groupId];
+        if (!order || !order.includes(nameId)) return;
+        const currentIdx = order.indexOf(nameId);
+        if (currentIdx === dropIndex) return;
+        order.splice(currentIdx, 1);
+        const insertIdx = Math.min(dropIndex, order.length);
+        order.splice(insertIdx, 0, nameId);
+        saveState();
+        renderGroups();
+        updateExportStructure();
+      }
+
+      function unassignName(nameId) {
+        const groupId = state.nameToGroupId[nameId];
+        if (groupId && state.groupNameOrder[groupId]) {
+          state.groupNameOrder[groupId] = state.groupNameOrder[groupId].filter(id => id !== nameId);
+        }
+        delete state.nameToGroupId[nameId];
+        saveState();
+        renderNamesPool();
+        renderGroups();
+        updateExportStructure();
+      }
+
+      function resetAssignments() {
+        state.nameToGroupId = {};
+        state.groupNameOrder = {};
+        saveState();
+        renderNamesPool();
+        renderGroups();
+        updateExportStructure();
+      }
+
+      function getGenderEmoji(gender) {
+        if (gender === 'זכר') return '👦';
+        if (gender === 'נקבה') return '👧';
+        return '';
+      }
+
+      function renderNamesPool() {
+        const inPool = state.names.filter(n => !state.nameToGroupId[n.id]);
+        namesPool.innerHTML = '';
+        inPool.forEach(n => {
+          namesPool.appendChild(createNameChip(n.id, n.text, true, n.gender, n.role));
+        });
+      }
+
+      function getRoleClass(role) {
+        if (role === 'כיתה-י') return ' role-y';
+        if (role === 'כיתה-יא') return ' role-ya';
+        if (role === 'כיתה-יב') return ' role-yb';
+        if (role === 'מדריך') return ' role-guide';
+        return '';
+      }
+
+      function createNameChip(nameId, text, isInPool, gender, role) {
+        const el = document.createElement('span');
+        el.className = 'name-chip' + (isInPool ? ' in-pool' : '') + getRoleClass(role);
+        el.dataset.nameId = nameId;
+        el.draggable = true;
+        el.setAttribute('data-draggable-name', '1');
+
+        const content = document.createElement('span');
+        content.className = 'chip-content';
+        content.textContent = text;
+        el.appendChild(content);
+
+        el.addEventListener('dragstart', onDragStart);
+        el.addEventListener('dragend', onDragEnd);
+        el.addEventListener('contextmenu', onContextMenu);
+
+        return el;
+      }
+
+      function renderGroups() {
+        groupsContainer.innerHTML = '';
+        state.groups.forEach(g => {
+          const card = document.createElement('div');
+          card.className = 'group-card';
+          card.dataset.groupId = g.id;
+
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'group-title-wrap';
+          const titleInput = document.createElement('input');
+          titleInput.type = 'text';
+          titleInput.className = 'group-title';
+          titleInput.value = g.id === DEFAULT_GROUP_ID ? 'לא עובדים' : g.title;
+          if (g.id === DEFAULT_GROUP_ID) titleInput.readOnly = true;
+          else {
+            titleInput.addEventListener('change', () => {
+              g.title = titleInput.value.trim() || g.title;
+              titleInput.value = g.title;
+              saveState();
+              updateExportStructure();
+            });
+          }
+          titleWrap.appendChild(titleInput);
+          if (g.id !== DEFAULT_GROUP_ID) {
+            const btnRemoveGroup = document.createElement('button');
+            btnRemoveGroup.type = 'button';
+            btnRemoveGroup.className = 'btn-remove-group';
+            btnRemoveGroup.innerHTML = '×';
+            btnRemoveGroup.title = 'מחק קבוצה';
+            btnRemoveGroup.addEventListener('click', () => removeGroup(g.id));
+            titleWrap.appendChild(btnRemoveGroup);
+          }
+          card.appendChild(titleWrap);
+
+          ensureGroupSubtitles(g);
+          const subtitlesWrap = document.createElement('div');
+          subtitlesWrap.className = 'group-subtitles';
+          for (let i = 0; i < 4; i++) {
+            const subInput = document.createElement('input');
+            subInput.type = 'text';
+            subInput.className = 'group-subtitle';
+            subInput.placeholder = 'כותרת משנה ' + (i + 1);
+            subInput.value = g.subtitles[i] || '';
+            const idx = i;
+            subInput.addEventListener('change', () => {
+              g.subtitles[idx] = subInput.value.trim();
+              saveState();
+              updateExportStructure();
+            });
+            subtitlesWrap.appendChild(subInput);
+          }
+          card.appendChild(subtitlesWrap);
+
+          const namesDiv = document.createElement('div');
+          namesDiv.dataset.groupId = g.id;
+          namesDiv.dataset.dropZone = 'group';
+
+          const assigned = getOrderedNamesForGroup(g.id);
+          const chunks = splitIntoColumns(assigned, 10);
+          if (chunks.length > 1) {
+            namesDiv.className = 'group-names group-names-cols-' + chunks.length;
+            let globalIndex = 0;
+            chunks.forEach(chunk => {
+              const colDiv = document.createElement('div');
+              colDiv.className = 'group-names-col';
+              chunk.forEach(n => {
+                const row = document.createElement('div');
+                row.className = 'group-name-row';
+                const indexSpan = document.createElement('span');
+                indexSpan.className = 'row-index';
+                indexSpan.textContent = (globalIndex + 1) + '.';
+                row.appendChild(indexSpan);
+                row.appendChild(createNameChip(n.id, n.text, false, n.gender, n.role));
+                colDiv.appendChild(row);
+                globalIndex++;
+              });
+              namesDiv.appendChild(colDiv);
+            });
+          } else {
+            namesDiv.className = 'group-names';
+            assigned.forEach((n, index) => {
+              const row = document.createElement('div');
+              row.className = 'group-name-row';
+              const indexSpan = document.createElement('span');
+              indexSpan.className = 'row-index';
+              indexSpan.textContent = (index + 1) + '.';
+              row.appendChild(indexSpan);
+              row.appendChild(createNameChip(n.id, n.text, false, n.gender, n.role));
+              namesDiv.appendChild(row);
+            });
+          }
+
+          card.appendChild(namesDiv);
+
+          card.addEventListener('dragover', onDragOver);
+          card.addEventListener('dragleave', onDragLeave);
+          card.addEventListener('drop', onGroupDrop);
+
+          groupsContainer.appendChild(card);
+        });
+        updateContextMenu();
+      }
+
+      function onDragStart(e) {
+        const chip = e.target.closest('.name-chip');
+        if (!chip) return;
+        e.dataTransfer.setData('text/plain', chip.dataset.nameId);
+        e.dataTransfer.effectAllowed = 'move';
+        chip.classList.add('dragging');
+      }
+
+      function onDragEnd(e) {
+        const chip = e.target.closest('.name-chip');
+        if (chip) chip.classList.remove('dragging');
+        document.querySelectorAll('.group-card.drag-over').forEach(c => c.classList.remove('drag-over'));
+        namesPool.classList.remove('drag-over');
+      }
+
+      function onDragOver(e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const card = e.target.closest('.group-card');
+        if (card) card.classList.add('drag-over');
+      }
+
+      function onDragLeave(e) {
+        const card = e.target.closest('.group-card');
+        if (card && !card.contains(e.relatedTarget)) card.classList.remove('drag-over');
+      }
+
+      function onGroupDrop(e) {
+        e.preventDefault();
+        const card = e.currentTarget;
+        const gid = card.dataset.groupId;
+        const nameId = e.dataTransfer.getData('text/plain');
+        if (!nameId) return;
+
+        const namesDiv = card.querySelector('.group-names');
+        const row = e.target.closest('.group-name-row');
+        const allRows = namesDiv ? namesDiv.querySelectorAll('.group-name-row') : [];
+        const dropIndex = row && allRows.length
+          ? Array.from(allRows).indexOf(row)
+          : (namesDiv ? allRows.length : 0);
+
+        if (state.nameToGroupId[nameId] === gid) {
+          reorderNamesInGroup(gid, nameId, dropIndex);
+        } else {
+          assignNameToGroupAt(nameId, gid, dropIndex);
+        }
+        card.classList.remove('drag-over');
+      }
+
+      function onDrop(e) {
+        e.preventDefault();
+        const pool = e.target.closest('#namesPool');
+        const nameId = e.dataTransfer.getData('text/plain');
+        if (!nameId) return;
+        if (pool) unassignName(nameId);
+      }
+
+      namesPool.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        namesPool.classList.add('drag-over');
+      });
+      namesPool.addEventListener('dragleave', (e) => {
+        if (!namesPool.contains(e.relatedTarget)) namesPool.classList.remove('drag-over');
+      });
+      namesPool.addEventListener('drop', onDrop);
+
+      function onContextMenu(e) {
+        const chip = e.target.closest('.name-chip');
+        if (!chip) return;
+        e.preventDefault();
+        state.contextNameId = chip.dataset.nameId;
+        contextMenu.classList.add('visible');
+        contextMenu.style.left = e.clientX + 'px';
+        contextMenu.style.top = e.clientY + 'px';
+        updateContextMenu();
+      }
+
+      function updateContextMenu() {
+        contextMenuGroups.innerHTML = '';
+        state.groups.forEach(g => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = g.title;
+          const nameId = state.contextNameId;
+          btn.disabled = nameId && state.nameToGroupId[nameId] === g.id;
+          btn.addEventListener('click', () => {
+            if (nameId) assignNameToGroup(nameId, g.id);
+            contextMenu.classList.remove('visible');
+          });
+          contextMenuGroups.appendChild(btn);
+        });
+        const btnPool = document.createElement('button');
+        btnPool.type = 'button';
+        btnPool.textContent = 'החזר לריכוז (ללא קבוצה)';
+        const nameId = state.contextNameId;
+        btnPool.disabled = nameId && !state.nameToGroupId[nameId];
+        btnPool.addEventListener('click', () => {
+          if (nameId) unassignName(nameId);
+          contextMenu.classList.remove('visible');
+        });
+        contextMenuGroups.appendChild(btnPool);
+      }
+
+      document.addEventListener('click', () => contextMenu.classList.remove('visible'));
+
+      function updateExportStructure() {
+        exportGroups.innerHTML = '';
+        state.groups.forEach(g => {
+          const div = document.createElement('div');
+          div.className = 'export-group';
+          const nameEl = document.createElement('div');
+          nameEl.className = 'export-group-name';
+          nameEl.textContent = g.title;
+          div.appendChild(nameEl);
+          ensureGroupSubtitles(g);
+          g.subtitles.forEach((sub, i) => {
+            if (sub.trim()) {
+              const subEl = document.createElement('div');
+              subEl.className = 'export-group-subtitle';
+              subEl.textContent = sub;
+              div.appendChild(subEl);
+            }
+          });
+          const namesEl = document.createElement('div');
+          const exportAssigned = getOrderedNamesForGroup(g.id);
+          const exportChunks = splitIntoColumns(exportAssigned, 10);
+          if (exportChunks.length > 1) {
+            namesEl.className = 'export-group-names export-group-names-cols-' + exportChunks.length;
+            let globalIndex = 0;
+            exportChunks.forEach(chunk => {
+              const colDiv = document.createElement('div');
+              colDiv.className = 'export-group-names-col';
+              chunk.forEach(n => {
+                const row = document.createElement('div');
+                row.className = 'export-name-row';
+                const idx = document.createElement('span');
+                idx.className = 'export-name-index';
+                idx.textContent = (globalIndex + 1) + '.';
+                const s = document.createElement('span');
+                s.className = 'export-name' + getRoleClass(n.role);
+                s.textContent = n.text;
+                row.appendChild(idx);
+                row.appendChild(s);
+                colDiv.appendChild(row);
+                globalIndex++;
+              });
+              namesEl.appendChild(colDiv);
+            });
+          } else {
+            namesEl.className = 'export-group-names';
+            exportAssigned.forEach((n, index) => {
+              const row = document.createElement('div');
+              row.className = 'export-name-row';
+              const idx = document.createElement('span');
+              idx.className = 'export-name-index';
+              idx.textContent = (index + 1) + '.';
+              const s = document.createElement('span');
+              s.className = 'export-name' + getRoleClass(n.role);
+              s.textContent = n.text;
+              row.appendChild(idx);
+              row.appendChild(s);
+              namesEl.appendChild(row);
+            });
+          }
+          div.appendChild(namesEl);
+          exportGroups.appendChild(div);
+        });
+        if (exportQuoteText) exportQuoteText.textContent = state.quote || '';
+      }
+
+      function setQuote(text) {
+        state.quote = (text || '').trim();
+        if (quoteInput) quoteInput.value = state.quote;
+        saveState();
+        updateExportStructure();
+      }
+
+      function pickRandomQuote() {
+        if (HEBREW_QUOTES.length === 0) return;
+        const q = HEBREW_QUOTES[Math.floor(Math.random() * HEBREW_QUOTES.length)];
+        setQuote(q);
+      }
+
+      function exportImage() {
+        updateExportStructure();
+        const scale = 2.5;
+        html2canvas(exportWrapper, {
+          scale,
+          useCORS: true,
+          logging: false,
+          backgroundColor: '#ffffff'
+        }).then(canvas => {
+          const link = document.createElement('a');
+          link.download = 'groups-' + new Date().toISOString().slice(0, 10) + '.png';
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+        });
+      }
+
+      const btnAssignRemaining = document.getElementById('btnAssignRemaining');
+      btnAddGroup.addEventListener('click', addGroup);
+      btnReset.addEventListener('click', resetAssignments);
+      if (btnAssignRemaining) btnAssignRemaining.addEventListener('click', assignAllRemainingToDefault);
+      btnExport.addEventListener('click', exportImage);
+
+      function mergeNamesFromFile(fileEntries) {
+        fileEntries.forEach(entry => {
+          const text = (entry.name ?? entry.text ?? '').trim();
+          if (!text) return;
+          const existing = state.names.find(n => n.text === text);
+          const { name, text: _t, ...rest } = entry;
+          if (existing) {
+            Object.assign(existing, rest);
+          } else {
+            state.names.push({
+              id: 'n' + state.nextId++,
+              text,
+              ...rest
+            });
+          }
+        });
+        reorderNamesByFile(fileEntries);
+      }
+
+      function reorderNamesByFile(fileEntries) {
+        const ordered = [];
+        const seenIds = new Set();
+        fileEntries.forEach(entry => {
+          const text = (entry.name ?? entry.text ?? '').trim();
+          if (!text) return;
+          const n = state.names.find(x => x.text === text);
+          if (n && !seenIds.has(n.id)) {
+            ordered.push(n);
+            seenIds.add(n.id);
+          }
+        });
+        state.names.forEach(n => {
+          if (!seenIds.has(n.id)) ordered.push(n);
+        });
+        state.names = ordered;
+      }
+
+      async function init() {
+        const fileEntries = await loadNamesFromFile();
+        const saved = loadState();
+
+        if (saved && saved.names && saved.names.length > 0) {
+          state.names = saved.names;
+          state.nameToGroupId = saved.nameToGroupId || {};
+          state.groupNameOrder = saved.groupNameOrder || {};
+          state.groups = saved.groups && saved.groups.length > 0 ? saved.groups : state.groups;
+          ensureDefaultGroup();
+          state.groups.forEach(g => ensureGroupSubtitles(g));
+          state.nextGroupNum = saved.nextGroupNum != null ? saved.nextGroupNum : state.nextGroupNum;
+          state.nextId = saved.nextId != null ? saved.nextId : state.nextId;
+          state.quote = (saved.quote != null && saved.quote !== undefined) ? String(saved.quote) : '';
+          mergeNamesFromFile(fileEntries);
+          state.groups.forEach(g => { getOrderedNamesForGroup(g.id); });
+        } else {
+          let id = 1;
+          state.names = fileEntries.map(entry => {
+            const text = (entry.name ?? entry.text ?? '').trim();
+            const { name, text: _t, ...rest } = entry;
+            return { id: 'n' + id++, text, ...rest };
+          });
+          state.nextId = state.names.length + 1;
+          state.nameToGroupId = {};
+          state.groupNameOrder = {};
+        }
+        saveState();
+        setGroupsDateTitle();
+        if (quoteInput) quoteInput.value = state.quote || '';
+        updateExportStructure();
+        renderNamesPool();
+        renderGroups();
+        updateContextMenu();
+      }
+
+      if (quoteInput) {
+        quoteInput.addEventListener('input', () => {
+          state.quote = quoteInput.value.trim();
+          saveState();
+          if (exportQuoteText) exportQuoteText.textContent = state.quote;
+        });
+        quoteInput.addEventListener('change', () => {
+          state.quote = quoteInput.value.trim();
+          saveState();
+          if (exportQuoteText) exportQuoteText.textContent = state.quote;
+        });
+      }
+      if (btnRandomQuote) btnRandomQuote.addEventListener('click', pickRandomQuote);
+
+      init();
+    })();
+  </script>
+</body>
+</html>
